@@ -1,0 +1,114 @@
+= cli_option_parser
+
+This simple library is a C++17 header-only library to parse command line arguments.
+The features are:
+
+- Single header. Just C++17 standard library and no external dependencies.
+- Both short and long options, flags and positional arguments. 
+- Generate help messages. We can group options by categories.
+- Parsing phase and storing values phase are separated to process arguments more flexible.
+- Required options, POSIX-style short option combination (`-abc`), and `--key=value` notation.
+
+== Parser Class
+
+The `Parser` class is the main entry point. It owns options, positional arguments, and rest arguments. Parsing is two-phase:
+
+1. `parse(argc, argv)` — tokenizes input without running callbacks.
+2. `do_action()` — executes stored callbacks in order: options → positionals → rest.
+
+Both methods return `bool`. On failure, call `last_error()` for the message.
+
+=== Adding Options
+
+- `add_option(long_name, short_name)` — registers an option. Names must start with `-`. Returns `Option&` for fluent configuration.
+- `add_positional(name)` — registers a required positional argument. Returns `Positional&`.
+- `add_rest(name)` — registers a catch-all for remaining positional arguments. Returns `Rest&`.
+
+=== Option Configuration
+
+Chain methods on the returned `Option&`:
+
+- `.store(var)` — stores the parsed value into `var`.
+- `.store_multi(vec)` — appends each occurrence into `vec`.
+- `.flag()` — marks as a boolean flag (consumes no value).
+- `.required()` — marks as required.
+- `.help(text)` — sets help description.
+- `.hidden()` — hides from `help()` output.
+
+`Positional&` accepts `.store()` and `.help()`, and `Rest&` accepts `.store_multi()` and `.help()`.
+
+=== Query After Parsing
+
+- `present("--key")` → `std::optional<std::string>` (last value).
+- `present_multi("--key")` → `std::vector<std::string>` (all values).
+- `count("--key")` → number of values provided.
+- `count_positional()` → number of positional arguments consumed.
+
+=== Optional Features
+
+Enable before `parse()`:
+
+- `enable_posix_short_combination()` — expands `-abc` to `-a -b -c` when all are flags.
+- `enable_equals_value()` — accepts `--key=value` syntax.
+
+=== Generate Help
+
+`help()` returns a formatted string including usage, categories, and options. Pass `true` to include hidden options.
+
+== Example
+
+[source,c++]
+----
+#include <iostream>
+#include "cli_option_parser.hpp"
+
+int main(int argc, const char* argv[])
+{
+	cli_option_parser::Parser p("demo");
+
+	int l=0;
+	std::string x="default";
+	double y =0;
+	bool z = 0;
+	std::vector<std::string> rs;
+
+	p.add_option("--long", "-l").store(l).help("option 1");
+	p.add_option("--x").store(x).help("option 2");
+	p.add_option("--y").store(y).help("option 3");
+	p.add_option("--z").store(z).flag().help("flag 1");
+	p.add_option("--help","-h").flag().help("show help");
+	p.add_rest("rest").store_multi(rs).help("rest arguments");
+
+	// parse argument
+	if (!p.parse(argc, argv)) {
+		std::cerr << p.last_error() << std::endl;
+		return 1;
+	}
+	if (p.present("--help")) {
+		std::cout << p.help() << std::endl;
+		return 0;
+	}
+
+	// store result
+	if (!p.do_action()) {
+		std::cerr << p.last_error() << std::endl;
+		return 1;
+	}
+
+	std::cout << "l=" << l << std::endl;
+	std::cout << "x=" << x << std::endl;
+	std::cout << "z=" << z << std::endl;
+	std::cout << "rest=[";
+	for (size_t i = 0; i < rs.size(); i++) {
+	    std::cout << " " << rs[i] << std::endl;
+	}
+	std::cout << " ]" << std::endl;
+
+	return 0;
+}
+----
+
+== License
+
+MIT No Attribution (MIT-0)
+

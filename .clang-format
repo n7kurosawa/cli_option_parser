@@ -1,0 +1,11 @@
+BasedOnStyle: WebKit
+ColumnLimit: 0
+TabWidth: 4
+UseTab: AlignWithSpaces
+AlignConsecutiveAssignments: false
+AlwaysBreakTemplateDeclarations: true
+NamespaceIndentation: None
+AllowShortIfStatementsOnASingleLine: true
+IndentCaseLabels: false
+FixNamespaceComments: true
+
